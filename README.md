@@ -57,7 +57,6 @@ Instead of just detecting objects, it reasons about position (left / center / ri
 
 ## Demo
 
-Replace the placeholders below with your own screenshots or GIF (store them in `assets/`).
 ### 1. Live detection with depth, position, and motion
 ![Live detection](assets/demo_detection.gif)
 
@@ -188,10 +187,12 @@ assistive-vision-ai/
 |-- models/
 |   `-- custom/            # Custom weights (not tracked in git)
 |       `-- stairs_v1.pt
-|-- assets/                # Screenshots and demo media for this README
+|-- assets/                # Demo GIFs and evaluation plots used in this README
 |-- notebooks/             # Experiments
 |-- tests/                 # pytest unit tests
 |-- config.yaml            # All tunable settings
+|-- eval_data.yaml         # Dataset paths for local evaluation
+|-- evaluate_stairs.py     # Evaluates the stairs model on val and test splits
 |-- benchmark_results.md   # Generated latency table
 |-- requirements.txt
 `-- README.md
@@ -230,52 +231,63 @@ Standard YOLO (COCO) has no stairs class, so a custom model was trained.
 | Base model | YOLO11n (COCO pretrained weights) |
 | Method | Transfer learning / fine-tuning |
 | Dataset | Roboflow Universe, single class `stairs` (CC BY 4.0) |
-| Split | Train / Validation / Test |
+| Split | Train / Validation (78 images) / Test (39 images) |
 | Training | Up to 100 epochs, early stopping (patience 20), image size 640, batch 16 |
 | Hardware | Google Colab, Tesla T4 GPU |
 
-### Results (validation set: 78 images, 83 instances)
+### Results: validation vs test
 
-| Metric | Score | Meaning |
+| Metric | Validation (78 images, 83 instances) | Test (39 images, 41 instances) |
 |---|---|---|
-| mAP@50 | 0.897 | Finds and correctly boxes stairs about 90% of the time at 50% overlap |
-| mAP@50-95 | 0.625 | Average over stricter overlap thresholds; boxes are good but not pixel-perfect |
-| Precision | 0.804 | About 80% of "stairs" detections are real stairs |
-| Recall | 0.840 | About 84% of real stairs are found (roughly 1 in 6 missed) |
-| Inference speed | about 8.2 ms / image | Measured on the Colab T4 GPU |
+| mAP@50 | 0.897 | 0.936 |
+| mAP@50-95 | 0.625 | 0.681 |
+| Precision | 0.804 | 0.955 |
+| Recall | 0.840 | 0.854 |
 
-### Training curves and evaluation plots
+| Metric | Meaning |
+|---|---|
+| mAP@50 | Finds and correctly boxes stairs about 90% of the time at 50% overlap |
+| mAP@50-95 | Average over stricter overlap thresholds; boxes are good but not pixel-perfect |
+| Precision | Share of "stairs" detections that are real stairs |
+| Recall | Share of real stairs that are found |
 
-After training, download these from `/content/runs/stairs_v1/` in Colab and place them in `assets/`.
+The test split was never used for training or early stopping. It is small, so individual hits and misses shift the scores noticeably. Recall stays near 0.85 on both splits, meaning roughly 1 in 7 staircases can still be missed.
 
-| Training curves | Confusion matrix | Precision-Recall curve |
-|---|---|---|
-| ![Results](assets/results.png) | ![Confusion matrix](assets/confusion_matrix.png) | ![PR curve](assets/PR_curve.png) |
+Inference speed per image: about 8.2 ms on the Colab T4 GPU, and about 56 to 60 ms on a laptop CPU (Intel Core i5-12500H).
 
-### Sample predictions
-![Validation predictions](assets/val_batch_pred.png)
+### Evaluation plots (test split)
 
-Note: these figures are from the validation split. For a fully unbiased number, evaluate on the held-out test split with `model.val(split="test")` and report it here.
+| Confusion matrix | Precision-Recall curve |
+|---|---|
+| ![Confusion matrix](assets/confusion_matrix.png) | ![PR curve](assets/PR_curve.png) |
+
+### Sample predictions (test split)
+![Test predictions](assets/val_batch0_pred.jpg)
+
+To reproduce these numbers locally, point `eval_data.yaml` at your copy of the dataset and run:
+
+```bash
+python evaluate_stairs.py
+```
 
 ---
 
 ## Performance and Benchmarks
 
-Measured with `python -m app.benchmark`. The benchmark runs every stage on every frame (no frame skipping) to report the true per-stage cost. Paste your own numbers from `benchmark_results.md` below and note your hardware.
+Measured with `python -m app.benchmark`. The benchmark runs every stage on every frame (no frame skipping) to report the true per-stage cost.
 
-**Test machine:** `<CPU model>`, `<RAM>`, no GPU, Windows `<version>`
+**Test machine:** Intel Core i5-12500H (12th Gen), CPU only, no GPU, Windows.
 
 | Condition | Frames | YOLO (ms) | Depth (ms) | OCR (ms) | Scene (ms) | Total (ms) | FPS |
 |---|---|---|---|---|---|---|---|
 | Daylight, indoor | 60 | - | - | - | - | - | - |
 | Low light, indoor | 60 | - | - | - | - | - | - |
-| Crowded / multiple objects | 60 | - | - | - | - | - | - |
-| Stairs in view | 60 | - | - | - | - | - | - |
+| Multiple objects | 60 | - | - | - | - | - | - |
 
-Takeaways to fill in after testing:
-- Slowest stage: `<e.g. OCR or depth>`
+Notes:
+- The benchmark script currently loads only the COCO detector, so the YOLO column excludes the custom stairs model.
 - The logic layers (spatial, priority, scene) cost well under 1 ms. The neural networks dominate latency.
-- In the live app, depth runs every 3rd frame and OCR every 10th to keep FPS usable on CPU.
+- In the live app, depth runs every 3rd frame and OCR every 10th to keep FPS usable on CPU. Observed live FPS with both detectors running was roughly 2 to 9 on this machine.
 
 ---
 
@@ -361,7 +373,7 @@ The suite covers spatial zoning (including resolution independence), depth sampl
 ## Known Limitations
 
 - Depth is relative, not metric: near / medium / far only, not meters.
-- The stairs detector (v1) has recall 0.84 and precision 0.80. It can miss stairs at unusual angles or under occlusion, and can produce false alarms.
+- The stairs detector (v1) reaches recall of about 0.84 to 0.85 and precision of 0.80 (validation) to 0.95 (test). It can miss stairs at unusual angles or under occlusion, and can produce false alarms. The test set is small (41 instances), so treat the exact figures as approximate.
 - On CPU, two YOLO models plus depth plus OCR give modest FPS. Depth and OCR use frame skipping, so they can lag slightly on fast movement.
 - Risk rules are hand-written heuristics, not learned behavior, and need tuning per environment.
 - Motion is reported only after about 4 frames of tracking.

@@ -28,6 +28,7 @@ datasets/
 Thumbs.db
 !assets/*.gif
 !assets/*.jpg
-
+runs/
+eval_runs/
 # Env secrets
 .env
