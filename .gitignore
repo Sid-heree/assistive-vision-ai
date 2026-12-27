@@ -26,6 +26,8 @@ datasets/
 .idea/
 .DS_Store
 Thumbs.db
+!assets/*.gif
+!assets/*.jpg
 
 # Env secrets
 .env
