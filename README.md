@@ -58,24 +58,16 @@ Instead of just detecting objects, it reasons about position (left / center / ri
 ## Demo
 
 Replace the placeholders below with your own screenshots or GIF (store them in `assets/`).
+### 1. Live detection with depth, position, and motion
+![Live detection](assets/demo_detection.gif)
 
-### 1. Live detection with spatial zones, depth, and risk
-![Live detection](assets/demo_detection.png)
+### 2. Custom stairs detector
+![Stairs detection](assets/demo_stairs.gif)
 
-Objects are boxed with track ID, position, depth bucket, and risk level. Red boxes indicate high risk.
+### 3. Risk scoring
+![Risk detection](assets/demo_risk_detection.gif)
 
-### 2. Custom stairs detection
-![Stairs detection](assets/demo_stairs.png)
-
-The custom-trained model detects stairs, which standard YOLO cannot.
-
-### 3. Streamlit interface
-![Streamlit UI](assets/demo_streamlit.png)
-
-Live video on the left, structured scene description and the last spoken sentence on the right.
-
-### Video / GIF (optional)
-![Demo GIF](assets/demo.gif)
+The system also speaks each warning aloud. Audio is not captured in these GIFs.
 
 ---
 
